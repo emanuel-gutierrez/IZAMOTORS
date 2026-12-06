@@ -761,8 +761,8 @@ function cerrarVentanaCotizacionCreacion() {
     document.getElementById('win-cotizacion-creacion').classList.remove('open');
 }
 
-// ================= 6. CONEXIÓN CON BACKEND MYSQL (http://localhost:3000) =================
-const IZAMOTORS_API_URL = 'http://localhost:3000/api';
+// ================= 6. CONEXIÓN CON BACKEND MYSQL (/api) =================
+const IZAMOTORS_API_URL = '/api';
 
 async function cargarCatalogoDesdeBD() {
     try {
@@ -823,4 +823,4 @@ async function guardarClienteBD(datosCliente) {
     return await res.json();
 }
 
-cargarCatalogoDesdeBD();
+window.addEventListener('DOMContentLoaded', cargarCatalogoDesdeBD);
