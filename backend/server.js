@@ -13,21 +13,25 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'login.html'));
 });
 
+const dbHost = process.env.DB_HOST || 'localhost';
+const useSSL = dbHost !== 'localhost' && dbHost !== '127.0.0.1';
+
 const pool = mysql.createPool({
-    host: 'localhost',
-    user: 'root',
-    password: 'TU_CONTRASEÑA_ROOT',
-    database: 'izamotors_db',
-    port: 3306,
+    host: dbHost,
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || 'TU_CONTRASEÑA_ROOT',
+    database: process.env.DB_NAME || 'izamotors_db',
+    port: Number(process.env.DB_PORT || 3306),
     waitForConnections: true,
-    connectionLimit: 10
+    connectionLimit: 10,
+    ...(useSSL ? { ssl: { rejectUnauthorized: false } } : {})
 });
 
 // Probar conexión
 app.get('/api/health', async (req, res) => {
     try {
         await pool.query('SELECT 1');
-        res.json({ ok: true, db: 'izamotors_db' });
+        res.json({ ok: true, db: process.env.DB_NAME || 'izamotors_db' });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }
@@ -98,7 +102,11 @@ app.post('/api/clientes', async (req, res) => {
     }
 });
 
-const PORT = 3000;
-app.listen(PORT, () => {
-    console.log(`Servidor IZAMOTORS corriendo en http://localhost:${PORT}`);
-});
+const PORT = process.env.PORT || 3000;
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`Servidor IZAMOTORS corriendo en http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;
