@@ -338,8 +338,9 @@ const nombresSedesEmpresa = [
 ];
 
 let inputCodigoActivo = null;
-let contextoDestinoArticulo = 'salida';
+let contextoDestinoArticulo = 'cotizacion';
 let articuloSeleccionadoActual = listaArticulosCatalogo[0];
+let itemsBoletaLocal = [];
 
 // ================= UTILIDADES DE INTERFAZ =================
 function formatearFecha(fechaIso) {
@@ -349,7 +350,7 @@ function formatearFecha(fechaIso) {
 }
 
 function marcarBotonMenu(btnElement) {
-    document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.menu-btn, .menu-item').forEach(b => b.classList.remove('active'));
     if (btnElement) btnElement.classList.add('active');
 }
 
@@ -369,37 +370,64 @@ function cerrarModalAlsele() {
 }
 
 function cerrarModalStockSedes() {
-    const modal = document.getElementById('modal-stock-sedes');
-    if (modal) modal.classList.remove('open');
+    const winStock = document.getElementById('win-stock-sedes');
+    if (winStock) {
+        winStock.classList.remove('open');
+        winStock.style.display = 'none';
+    }
+    const modalStock = document.getElementById('modal-stock-sedes');
+    if (modalStock) {
+        modalStock.classList.remove('open');
+        modalStock.style.display = 'none';
+    }
 }
 
 function cerrarModalArticulos() {
-    const modal = document.getElementById('modal-articulos');
-    if (modal) modal.classList.remove('open');
+    const winArt = document.getElementById('win-articulos');
+    if (winArt) {
+        winArt.classList.remove('open');
+        winArt.style.display = 'none';
+    }
+    const modalGen = document.getElementById('modal-articulos');
+    if (modalGen) {
+        modalGen.classList.remove('open');
+        modalGen.style.display = 'none';
+    }
 }
 
 function cerrarTodasLasVentanasClasicas() {
-    ['win-almovi20', 'win-detalles-salida', 'win-cotizacion-lista', 'win-cotizacion-creacion'].forEach(id => {
+    ['win-almovi20', 'win-detalles-salida', 'win-cotizacion-lista', 'win-cotizacion-creacion', 'win-articulos', 'win-stock-sedes'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.classList.remove('open');
+        if (el) {
+            el.classList.remove('open');
+            if (id === 'win-articulos' || id === 'win-stock-sedes') {
+                el.style.display = 'none';
+            }
+        }
     });
 }
 
 function sincronizarAlmacenPrincipal() {
     const sel = document.getElementById('alsele-almacen');
     const lbl = document.getElementById('header-almacen');
-    if (sel && lbl) {
-        lbl.textContent = sel.value || '0202 - ALMACEN GENERAL * 1 AMERICAS';
-    }
+    const topbarAlm = document.getElementById('topbar-almacen-activo');
+    const lblFact = document.getElementById('almacen-factura-label');
+    const almTexto = (sel && sel.value) ? sel.value : '0202 - ALMACEN GENERAL * 1 AMERICAS';
+
+    if (lbl) lbl.textContent = almTexto;
+    if (topbarAlm) topbarAlm.textContent = `IZA MOTORS PERU SAC - ${almTexto}`;
+    if (lblFact) lblFact.textContent = `Sede: ${almTexto}`;
 }
 
 function actualizarCabeceraAlmacenFecha() {
     sincronizarAlmacenPrincipal();
     const fechaInput = document.getElementById('alsele-fecha');
     const lblFecha = document.getElementById('header-fecha');
-    if (fechaInput && lblFecha) {
-        lblFecha.textContent = formatearFecha(fechaInput.value);
-    }
+    const topbarFecha = document.getElementById('topbar-fecha');
+    const fechaFormateada = formatearFecha(fechaInput ? fechaInput.value : '2026-11-21');
+
+    if (lblFecha) lblFecha.textContent = fechaFormateada;
+    if (topbarFecha) topbarFecha.textContent = fechaFormateada;
 }
 
 function actualizarResumenUtilitarios() {
@@ -444,12 +472,24 @@ if (loginFormEl) {
                 statusBox.innerHTML = '';
                 userInput.value = '';
                 passInput.value = '';
-            }, 1200);
+            }, 600);
         } else {
             statusBox.classList.add('error');
             statusBox.innerHTML = 'Usuario o contraseña incorrectos.';
         }
     });
+}
+
+function cerrarSesion() {
+    cerrarTodosLosDropdowns();
+    cerrarTodasLasVentanasClasicas();
+    cerrarModuloActivo();
+    cerrarModalAlsele();
+
+    const appScreen = document.getElementById('app-screen');
+    const loginScreen = document.getElementById('login-screen');
+    if (appScreen) appScreen.style.display = 'none';
+    if (loginScreen) loginScreen.style.display = 'flex';
 }
 
 // ================= 2. MENÚS DESPLEGABLES =================
@@ -487,6 +527,11 @@ function abrirModalAlseleDesdeMenu() {
     sincronizarAlmacenPrincipal();
     const modal = document.getElementById('alsele-modal');
     if (modal) modal.classList.add('open');
+}
+
+function aplicarAlmacenYFecha() {
+    actualizarCabeceraAlmacenFecha();
+    cerrarModalAlsele();
 }
 
 function abrirModuloDesdeSubmenu(moduloId, subtitulo) {
@@ -823,6 +868,11 @@ function abrirVentanaCotizacionCreacion() {
 
     const win = document.getElementById('win-cotizacion-creacion');
     if (win) win.classList.add('open');
+
+    const codInput = document.getElementById('cot-codigo-activo');
+    if (codInput) {
+        inputCodigoActivo = codInput;
+    }
 }
 
 function cerrarVentanaCotizacionCreacion() {
@@ -831,7 +881,155 @@ function cerrarVentanaCotizacionCreacion() {
     if (win) win.classList.remove('open');
 }
 
-// ================= 6. MODO LOCAL SIN DEPENDENCIA DE BACKEND =================
+function completarClienteDemo() {
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setVal('cot-cliente-doc', '20604384002');
+    setVal('cot-cliente-ruc', '20604384002');
+    setVal('cot-cliente-nombre', 'INGENIEROS JM PP CONSTRUCTORA');
+    setVal('cot-cliente-dir', 'AV. LAS AMERICAS 1049 - LA VICTORIA');
+    setVal('cot-cliente-entrega', 'OBRA LA VICTORIA');
+    setVal('cot-distrito', 'LA VICTORIA');
+    setVal('cot-prov', 'LIMA');
+    setVal('cot-dpto', 'LIMA');
+}
+
+function cambiarMonedaCotizacion() {
+    recalcularTotalesCotizacion();
+}
+
+function recalcularTotalesCotizacion() {
+    const tcEl = document.getElementById('cot-tc');
+    const tc = tcEl ? (parseFloat(tcEl.value) || 3.453) : 3.453;
+
+    let brutoSol = 0;
+    let dsctoSol = 0;
+    let cantTotal = 0;
+
+    document.querySelectorAll('#cot-tbody tr').forEach(tr => {
+        const cantEl = tr.querySelector('.cot-cant');
+        const dstEl = tr.querySelector('.cot-dst');
+        const puSolEl = tr.querySelector('.cot-pu-sol');
+        const puUsdEl = tr.querySelector('.cot-pu-usd');
+        const puNetSolEl = tr.querySelector('.cot-punet-sol');
+        const puNetUsdEl = tr.querySelector('.cot-punet-usd');
+        const totSolEl = tr.querySelector('.cot-tot-sol');
+        const totUsdEl = tr.querySelector('.cot-tot-usd');
+
+        const cant = cantEl ? (parseFloat(cantEl.value) || 0) : 0;
+        const pctDst = dstEl ? (parseFloat(dstEl.value) || 0) : 0;
+        const precioBaseSol = parseFloat(tr.dataset.precio) || (puSolEl ? parseFloat(puSolEl.value) : 0) || 0;
+        const precioBaseUsd = tc > 0 ? precioBaseSol / tc : 0;
+
+        const netoUnitSol = precioBaseSol * (1 - pctDst / 100);
+        const netoUnitUsd = tc > 0 ? netoUnitSol / tc : 0;
+
+        const subBrutoSol = precioBaseSol * cant;
+        const subDsctoSol = subBrutoSol * (pctDst / 100);
+        const subNetoSol = subBrutoSol - subDsctoSol;
+        const subNetoUsd = tc > 0 ? subNetoSol / tc : 0;
+
+        if (puSolEl && precioBaseSol > 0) puSolEl.value = precioBaseSol.toFixed(2);
+        if (puUsdEl && precioBaseUsd > 0) puUsdEl.value = precioBaseUsd.toFixed(2);
+        if (puNetSolEl && precioBaseSol > 0) puNetSolEl.value = netoUnitSol.toFixed(2);
+        if (puNetUsdEl && precioBaseUsd > 0) puNetUsdEl.value = netoUnitUsd.toFixed(2);
+        if (totSolEl) totSolEl.value = subNetoSol.toFixed(2);
+        if (totUsdEl) totUsdEl.value = subNetoUsd.toFixed(2);
+
+        brutoSol += subBrutoSol;
+        dsctoSol += subDsctoSol;
+        cantTotal += cant;
+    });
+
+    const netoSol = brutoSol - dsctoSol;
+    const netoUsd = tc > 0 ? netoSol / tc : 0;
+
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+
+    setVal('cot-val-bruto', brutoSol.toFixed(2));
+    setVal('cot-descuento', dsctoSol.toFixed(2));
+    setVal('cot-cant-prods', String(cantTotal));
+    setVal('cot-total-soles', netoSol.toFixed(2));
+    setVal('cot-total-usd', netoUsd.toFixed(2));
+}
+
+function agregarFilaCotizacionConEnter(event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        recalcularTotalesCotizacion();
+        const tbody = document.getElementById('cot-tbody');
+        if (!tbody) return;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input type="text" class="det-cell-input text-upper" placeholder="Alt+F1" onkeydown="manejarTeclasCodigoArticulo(event, this, 'cotizacion')" ondblclick="abrirModalArticulos(this, 'cotizacion')"></td>
+            <td><input type="text" class="det-cell-input cot-desc" readonly></td>
+            <td><input type="number" class="det-cell-input cot-cant text-right" min="0" value="" oninput="recalcularTotalesCotizacion()" onkeydown="agregarFilaCotizacionConEnter(event)"></td>
+            <td><input type="text" class="det-cell-input cot-cref text-center" readonly></td>
+            <td><input type="text" class="det-cell-input cot-ubic text-center" readonly></td>
+            <td><input type="text" class="det-cell-input cot-pu-sol text-right" readonly></td>
+            <td><input type="text" class="det-cell-input cot-pu-usd text-right" readonly></td>
+            <td><input type="number" class="det-cell-input cot-dst text-right" value="0" min="0" max="100" oninput="recalcularTotalesCotizacion()"></td>
+            <td><input type="text" class="det-cell-input cot-punet-sol text-right" readonly></td>
+            <td><input type="text" class="det-cell-input cot-punet-usd text-right" readonly></td>
+            <td><input type="text" class="det-cell-input cot-tot-sol text-right" readonly></td>
+            <td><input type="text" class="det-cell-input cot-tot-usd text-right" readonly></td>
+            <td><input type="text" class="det-cell-input cot-fact text-center" value="N" readonly></td>
+        `;
+        tbody.appendChild(tr);
+        const firstInput = tr.querySelector('input');
+        if (firstInput) firstInput.focus();
+    }
+}
+
+function grabarNuevaCotizacion() {
+    recalcularTotalesCotizacion();
+    const numEl = document.getElementById('cot-numero');
+    const fechaEl = document.getElementById('cot-fecha');
+    const docEl = document.getElementById('cot-cliente-doc');
+    const nomEl = document.getElementById('cot-cliente-nombre');
+    const monEl = document.getElementById('cot-moneda');
+    const totSolEl = document.getElementById('cot-total-soles');
+    const totUsdEl = document.getElementById('cot-total-usd');
+    const usrEl = document.getElementById('cot-usuario');
+
+    const mon = monEl ? monEl.value : 'MN';
+    const importe = mon === 'US'
+        ? (totUsdEl ? totUsdEl.value : '0.00')
+        : (totSolEl ? totSolEl.value : '0.00');
+
+    listaCotizacionesHistorial.push({
+        age: '0002',
+        cot: numEl ? numEl.value : '0000000351',
+        fecha: fechaEl ? fechaEl.value : '21/11/2026',
+        cod: (docEl && docEl.value) ? docEl.value.trim() : '20524382335',
+        nombre: (nomEl && nomEl.value) ? nomEl.value.trim().toUpperCase() : 'IZA MOTORS PERU SAC',
+        pv: '001',
+        mon,
+        importe,
+        operad: (usrEl && usrEl.value) ? usrEl.value : 'ADESS',
+        estado: 'APROBADO'
+    });
+
+    renderizarListaCotizaciones(listaCotizacionesHistorial);
+    cerrarVentanaCotizacionCreacion();
+}
+
+function generarFacturaDesdeCotizacion() {
+    grabarNuevaCotizacion();
+    cerrarVentanaCotizacionLista();
+    activarVistaModulo('facturacion');
+    const estadoFact = document.getElementById('facturacion-estado');
+    if (estadoFact) {
+        estadoFact.textContent = 'Cotización registrada y cargada en el flujo de Facturación.';
+    }
+}
+
+// ================= 6. BÚSQUEDA DE ARTÍCULOS Y CAMBIO DE MÓDULO (LOCAL) =================
 function buscarArticuloLocal(codigoBuscado) {
     const limpio = (codigoBuscado || '').trim().toUpperCase();
     if (!limpio) return null;
@@ -854,28 +1052,210 @@ function completarFilaArticuloLocal(inputEl, articulo) {
     const tr = inputEl.closest('tr');
     if (tr) {
         tr.dataset.precio = String(articulo.p1 || 0);
+
         const descInput = tr.querySelector('.det-desc');
         const undInput = tr.querySelector('.det-und');
-        const cantInput = tr.querySelector('.det-cant');
+        const cantDetInput = tr.querySelector('.det-cant');
         if (descInput) descInput.value = articulo.descripcion;
         if (undInput) undInput.value = articulo.und;
-        if (cantInput && !cantInput.value) cantInput.value = '1';
+        if (cantDetInput && !cantDetInput.value) cantDetInput.value = '1';
+
+        const tcEl = document.getElementById('cot-tc');
+        const tc = tcEl ? (parseFloat(tcEl.value) || 3.453) : 3.453;
+        const precioSol = Number(articulo.p1 || 0);
+        const precioUsd = tc > 0 ? (precioSol / tc) : 0;
+
+        const cotDesc = tr.querySelector('.cot-desc');
+        const cotCant = tr.querySelector('.cot-cant');
+        const cotUbic = tr.querySelector('.cot-ubic');
+        const cotPuSol = tr.querySelector('.cot-pu-sol');
+        const cotPuUsd = tr.querySelector('.cot-pu-usd');
+        const cotPunetSol = tr.querySelector('.cot-punet-sol');
+        const cotPunetUsd = tr.querySelector('.cot-punet-usd');
+        const cotTotSol = tr.querySelector('.cot-tot-sol');
+        const cotTotUsd = tr.querySelector('.cot-tot-usd');
+
+        if (cotDesc) {
+            cotDesc.value = articulo.descripcion;
+            if (cotCant && !cotCant.value) cotCant.value = '1';
+            if (cotUbic) cotUbic.value = articulo.ubic || '';
+            if (cotPuSol) cotPuSol.value = precioSol.toFixed(2);
+            if (cotPuUsd) cotPuUsd.value = precioUsd.toFixed(2);
+            if (cotPunetSol) cotPunetSol.value = precioSol.toFixed(2);
+            if (cotPunetUsd) cotPunetUsd.value = precioUsd.toFixed(2);
+            const cantNum = parseFloat(cotCant && cotCant.value ? cotCant.value : '1') || 1;
+            if (cotTotSol) cotTotSol.value = (precioSol * cantNum).toFixed(2);
+            if (cotTotUsd) cotTotUsd.value = (precioUsd * cantNum).toFixed(2);
+
+            const stkCod = document.getElementById('cot-stk-cod');
+            const stkCant = document.getElementById('cot-stk-cant');
+            if (stkCod) stkCod.value = articulo.codigo;
+            if (stkCant) stkCant.value = String(articulo.stock ?? 0);
+        }
+
         recalcularTotalesDetalle();
+        recalcularTotalesCotizacion();
     }
 }
 
-function manejarTeclasCodigoArticulo(event, inputEl, contexto = 'salida') {
+function renderizarTablaArticulosWin(lista = listaArticulosCatalogo) {
+    const tbody = document.getElementById('articulos-tbody');
+    if (!tbody || !Array.isArray(lista)) return;
+    tbody.innerHTML = '';
+
+    lista.forEach((art, idx) => {
+        const tr = document.createElement('tr');
+        if (idx === 0) tr.classList.add('selected');
+        tr.innerHTML = `
+            <td>${art.codigo}</td>
+            <td>${art.descripcion}</td>
+            <td class="text-center">${art.und}</td>
+            <td class="text-right">${art.stock}</td>
+            <td class="text-right">${Number(art.p1 || 0).toFixed(2)}</td>
+            <td class="text-right">${Number(art.p2 || 0).toFixed(2)}</td>
+            <td>${art.modelo || ''}</td>
+            <td>${art.ubic || ''}</td>
+        `;
+        tr.onclick = () => {
+            tbody.querySelectorAll('tr').forEach(r => r.classList.remove('selected'));
+            tr.classList.add('selected');
+            articuloSeleccionadoActual = art;
+        };
+        tr.ondblclick = () => {
+            seleccionarArticuloDesdeWin(art);
+        };
+        tbody.appendChild(tr);
+    });
+}
+
+function seleccionarArticuloDesdeWin(art) {
+    if (!art) return;
+    const destino = inputCodigoActivo || document.getElementById('cot-codigo-activo') || document.getElementById('det-codigo-activo');
+    if (destino) {
+        completarFilaArticuloLocal(destino, art);
+        const trFila = destino.closest('tr');
+        const cantInput = trFila ? trFila.querySelector('.cot-cant, .det-cant, input[type="number"]') : null;
+        if (cantInput) {
+            cantInput.focus();
+            cantInput.select();
+        }
+    }
+    cerrarModalArticulos();
+}
+
+function buscarArticulos(modo = 'contenido') {
+    const codFiltro = (document.getElementById('art-filtro-codigo')?.value || '').trim().toUpperCase();
+    const descFiltro = (document.getElementById('art-filtro-desc')?.value || '').trim().toUpperCase();
+
+    const filtrados = listaArticulosCatalogo.filter(art => {
+        const cod = (art.codigo || '').toUpperCase();
+        const desc = `${art.descripcion || ''} ${art.modelo || ''}`.toUpperCase();
+        const okCod = !codFiltro || (modo === 'izq' ? cod.startsWith(codFiltro) : cod.includes(codFiltro));
+        const okDesc = !descFiltro || (modo === 'izq' ? desc.startsWith(descFiltro) : desc.includes(descFiltro));
+        return okCod && okDesc;
+    });
+
+    renderizarTablaArticulosWin(filtrados);
+}
+
+function ejecutarBusquedaConEnter(event, modo = 'contenido') {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        buscarArticulos(modo);
+    }
+}
+
+function abrirModalArticulos(inputEl, contexto = 'cotizacion') {
+    inputCodigoActivo = inputEl || document.getElementById('cot-codigo-activo') || document.getElementById('det-codigo-activo');
+    contextoDestinoArticulo = contexto;
+
+    if (inputCodigoActivo && (inputCodigoActivo.value || '').trim().toUpperCase() === 'ALT+F1') {
+        inputCodigoActivo.value = '';
+    }
+
+    renderizarTablaArticulosWin(listaArticulosCatalogo);
+
+    const winArt = document.getElementById('win-articulos');
+    if (winArt) {
+        winArt.classList.add('open');
+        winArt.style.display = 'block';
+    }
+
+    const filtroDesc = document.getElementById('art-filtro-desc');
+    if (filtroDesc) {
+        const valActual = inputCodigoActivo ? (inputCodigoActivo.value || '').trim() : '';
+        filtroDesc.value = (valActual && valActual.toUpperCase() !== 'ALT+F1') ? valActual : '';
+        setTimeout(() => {
+            filtroDesc.focus();
+            filtroDesc.select();
+        }, 30);
+    }
+}
+
+function abrirModalStockSedes() {
+    const art = articuloSeleccionadoActual || listaArticulosCatalogo[0];
+    if (!art) return;
+
+    const setTxt = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+    };
+
+    setTxt('stk-art-codigo', art.codigo);
+    setTxt('stk-art-desc', art.descripcion);
+    setTxt('stk-art-modelo', art.modelo || '---');
+
+    const tbody = document.getElementById('stock-sedes-tbody');
+    let totalEmpresa = 0;
+    if (tbody) {
+        tbody.innerHTML = '';
+        nombresSedesEmpresa.forEach(sede => {
+            const cantSede = (art.sedes && typeof art.sedes[sede.cod] !== 'undefined')
+                ? Number(art.sedes[sede.cod])
+                : 0;
+            totalEmpresa += cantSede;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-center">${sede.cod}</td>
+                <td>${sede.nombre}</td>
+                <td class="text-right">${cantSede}</td>
+                <td class="text-center">${art.ubic || ''}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    setTxt('stk-total-empresa', String(totalEmpresa));
+    const winStock = document.getElementById('win-stock-sedes');
+    if (winStock) {
+        winStock.classList.add('open');
+        winStock.style.display = 'block';
+    }
+}
+
+function verAlternosArticulo() {
+    const base = articuloSeleccionadoActual || listaArticulosCatalogo[0];
+    if (!base) return;
+    const prefijo = base.codigo.split('-')[0];
+    const alternos = listaArticulosCatalogo.filter(a => a.codigo.startsWith(prefijo));
+    renderizarTablaArticulosWin(alternos.length > 0 ? alternos : listaArticulosCatalogo);
+}
+
+function manejarTeclasCodigoArticulo(event, inputEl, contexto = 'cotizacion') {
     const targetInput = inputEl || (event && event.target);
     if (!event || !targetInput) return;
 
     inputCodigoActivo = targetInput;
     contextoDestinoArticulo = contexto;
 
-    if (event.altKey && event.key === 'F1') {
+    if ((targetInput.value || '').trim().toUpperCase() === 'ALT+F1') {
+        targetInput.value = '';
+    }
+
+    if ((event.altKey && (event.key === 'F1' || event.code === 'F1' || event.keyCode === 112)) || event.key === 'F1' || event.key === 'F2') {
         event.preventDefault();
-        if (typeof abrirModalArticulos === 'function') {
-            abrirModalArticulos(targetInput, contexto);
-        }
+        event.stopPropagation();
+        abrirModalArticulos(targetInput, contexto);
         return;
     }
 
@@ -888,7 +1268,7 @@ function manejarTeclasCodigoArticulo(event, inputEl, contexto = 'salida') {
             if (event.key === 'Enter') event.preventDefault();
             completarFilaArticuloLocal(targetInput, art);
             const tr = targetInput.closest('tr');
-            const cantInput = tr ? tr.querySelector('.det-cant') : null;
+            const cantInput = tr ? tr.querySelector('.cot-cant, .det-cant') : null;
             if (cantInput && event.key === 'Enter') {
                 cantInput.focus();
                 cantInput.select();
@@ -897,22 +1277,22 @@ function manejarTeclasCodigoArticulo(event, inputEl, contexto = 'salida') {
     }
 }
 
-function cambiarModulo(moduloId, subtitulo = '') {
+function cambiarModulo(moduloId, subtituloOrBtn = '') {
     cerrarTodosLosDropdowns();
     cerrarTodasLasVentanasClasicas();
     cerrarModalAlsele();
-    cerrarModalStockSedes();
-    cerrarModalArticulos();
     activarVistaModulo(moduloId);
 
-    if (subtitulo) {
+    if (subtituloOrBtn && typeof subtituloOrBtn === 'object') {
+        marcarBotonMenu(subtituloOrBtn);
+    } else if (typeof subtituloOrBtn === 'string' && subtituloOrBtn) {
         const mapaTitulos = {
             facturacion: 'titulo-modulo-facturacion',
             logistica: 'titulo-modulo-logistica',
             contabilidad: 'titulo-modulo-contabilidad'
         };
         const el = document.getElementById(mapaTitulos[moduloId]);
-        if (el) el.textContent = subtitulo;
+        if (el) el.textContent = subtituloOrBtn;
     }
 }
 
@@ -928,45 +1308,234 @@ function consultarDisponibilidadSedesLocal(filtro = '') {
         }));
 }
 
+// ================= 7. MÓDULOS DE SOPORTE (MODO LOCAL) =================
+function actualizarSerie() {
+    const tipoEl = document.getElementById('tipo-comprobante');
+    const serieEl = document.getElementById('serie-numero');
+    if (!tipoEl || !serieEl) return;
+    const mapa = {
+        BOLETA: 'B002 - 0004581',
+        FACTURA: 'F002 - 0001295',
+        NC: 'FC02 - 0000104',
+        ND: 'FD02 - 0000022'
+    };
+    serieEl.value = mapa[tipoEl.value] || 'B002 - 0004581';
+}
+
+function agregarItemBoleta() {
+    const selItem = document.getElementById('item-venta');
+    const cantEl = document.getElementById('cant-venta');
+    const tbody = document.getElementById('detalle-boleta');
+    if (!selItem || !cantEl || !tbody) return;
+
+    const precio = parseFloat(selItem.value) || 0;
+    const cant = parseInt(cantEl.value, 10) || 1;
+    const texto = selItem.options[selItem.selectedIndex].text.split(' (S/')[0];
+    const total = precio * cant;
+
+    itemsBoletaLocal.push({ texto, cant, precio, total });
+    tbody.innerHTML = '';
+
+    let gravada = 0;
+    itemsBoletaLocal.forEach(it => {
+        gravada += it.total;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${it.texto}</td>
+            <td class="text-right">${it.cant}</td>
+            <td class="text-right">${it.precio.toFixed(2)}</td>
+            <td class="text-right">${it.total.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    const igv = gravada * 0.18;
+    const totGeneral = gravada + igv;
+
+    const setTxt = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+    };
+    setTxt('subtotal-boleta', gravada.toFixed(2));
+    setTxt('igv-boleta', igv.toFixed(2));
+    setTxt('total-boleta', totGeneral.toFixed(2));
+}
+
+function emitirComprobante() {
+    const serieEl = document.getElementById('serie-numero');
+    const cliEl = document.getElementById('nombre-cliente');
+    const estadoEl = document.getElementById('facturacion-estado');
+    if (estadoEl) {
+        estadoEl.textContent = `Comprobante ${serieEl ? serieEl.value : ''} emitido para ${(cliEl && cliEl.value) ? cliEl.value : 'CLIENTES VARIOS'} (Modo Local).`;
+    }
+}
+
+function guardarCliente(event) {
+    if (event) event.preventDefault();
+    const cod = (document.getElementById('cli-codigo')?.value || '').trim();
+    const razon = (document.getElementById('cli-razon')?.value || '').trim().toUpperCase();
+    const zona = document.getElementById('cli-zona')?.value || 'LIMA CENTRO - LA VICTORIA';
+    const tbody = document.getElementById('tabla-clientes-maestro');
+    const estado = document.getElementById('clientes-estado');
+
+    if (cod && razon && tbody) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${cod}</td><td>${razon}</td><td>${zona}</td><td>ACTIVO</td>`;
+        tbody.appendChild(tr);
+    }
+    if (estado) estado.textContent = `Cliente ${razon || cod} guardado en el maestro local.`;
+}
+
+function registrarPedidoReposicion() {
+    const dest = document.getElementById('ped-destino')?.value || '0201 - TIENDA AMERICAS';
+    const tbody = document.getElementById('tabla-pedidos');
+    const estado = document.getElementById('pedidos-estado');
+    if (tbody) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>PED-2026-0843</td><td>${dest}</td><td>ACEITE AVA 20W50 / FILTRO TOYOTA</td><td>REGISTRADO</td>`;
+        tbody.appendChild(tr);
+    }
+    if (estado) estado.textContent = `Pedido de reposición registrado hacia ${dest}.`;
+}
+
+function registrarCobranza() {
+    const cli = document.getElementById('cob-cliente')?.value || '';
+    const doc = document.getElementById('cob-doc')?.value || '';
+    const monto = parseFloat(document.getElementById('cob-monto')?.value || '0').toFixed(2);
+    const estado = document.getElementById('cobranzas-estado');
+    if (estado) {
+        estado.textContent = `Cobranza de S/ ${monto} registrada para ${doc} (${cli}).`;
+    }
+}
+
+function emitirGuiaLogistica() {
+    const guia = document.getElementById('log-guia')?.value || 'T002 - 0000745';
+    const dest = document.getElementById('log-destino')?.value || '0201 - TIENDA AMERICAS';
+    const tbody = document.getElementById('tabla-logistica');
+    const estado = document.getElementById('logistica-estado');
+    if (tbody) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${guia}</td><td>0202 - ALMACEN GENERAL * 1 AMERICAS</td><td>${dest}</td><td>EMITIDA</td>`;
+        tbody.appendChild(tr);
+    }
+    if (estado) estado.textContent = `Guía ${guia} emitida con destino a ${dest}.`;
+}
+
+function generarAsientoContable() {
+    const estado = document.getElementById('contabilidad-estado');
+    if (estado) {
+        estado.textContent = 'Asiento diario 05-00119 generado correctamente en modo local.';
+    }
+}
+
+function sincronizarTipoCambioUtilitario() {
+    const utiTc = document.getElementById('uti-tc')?.value || '3.453';
+    const cotTc = document.getElementById('cot-tc');
+    const estado = document.getElementById('utilitarios-estado');
+    if (cotTc) cotTc.value = utiTc;
+    recalcularTotalesCotizacion();
+    if (estado) {
+        estado.textContent = `Tipo de cambio ${utiTc} aplicado a Cotizaciones.`;
+    }
+}
+
+// Atajo global Alt+F1 / F1 / F2 para abrir el buscador de productos en Creación / Salidas
+document.addEventListener('keydown', function (event) {
+    const esAtajo = (event.altKey && (event.key === 'F1' || event.code === 'F1' || event.keyCode === 112)) || event.key === 'F1' || event.key === 'F2';
+    if (!esAtajo) return;
+
+    const activo = document.activeElement;
+    const enVentanaConArticulos = activo && activo.closest('#win-cotizacion-creacion, #win-detalles-salida, #win-almovi20');
+    const esInputCodigo = activo && (
+        activo.id === 'cot-codigo-activo' ||
+        activo.id === 'det-codigo-activo' ||
+        activo.classList.contains('det-cell-input') ||
+        (activo.getAttribute('placeholder') || '').toUpperCase().includes('F1')
+    );
+
+    if (esInputCodigo || enVentanaConArticulos) {
+        event.preventDefault();
+        event.stopPropagation();
+        const destino = esInputCodigo
+            ? activo
+            : (document.getElementById('cot-codigo-activo') || document.getElementById('det-codigo-activo'));
+        abrirModalArticulos(destino, 'cotizacion');
+    }
+}, true);
+
+// Doble clic en casillas de código para abrir el buscador de productos
+document.addEventListener('dblclick', function (event) {
+    const el = event.target;
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.id === 'cot-codigo-activo' || el.id === 'det-codigo-activo' || el.classList.contains('det-cell-input') || (el.getAttribute('placeholder') || '').toUpperCase().includes('F1')) {
+        abrirModalArticulos(el, 'cotizacion');
+    }
+});
+
 function iniciarModoLocal() {
     articuloSeleccionadoActual = listaArticulosCatalogo[0] || null;
     actualizarResumenUtilitarios();
 }
 
 // Exponer funciones en window para eventos inline del HTML
-window.cambiarModulo = cambiarModulo;
-window.manejarTeclasCodigoArticulo = manejarTeclasCodigoArticulo;
-window.toggleDropdownMenu = toggleDropdownMenu;
-window.toggleSubmenuSecundario = toggleSubmenuSecundario;
-window.cerrarTodosLosDropdowns = cerrarTodosLosDropdowns;
-window.abrirModalAlseleDesdeMenu = abrirModalAlseleDesdeMenu;
-window.abrirModuloDesdeSubmenu = abrirModuloDesdeSubmenu;
-window.cerrarModalAlsele = cerrarModalAlsele;
-window.cerrarModalStockSedes = cerrarModalStockSedes;
-window.cerrarModalArticulos = cerrarModalArticulos;
-window.actualizarCabeceraAlmacenFecha = actualizarCabeceraAlmacenFecha;
-window.abrirVentanaSalidaAlmovi20 = abrirVentanaSalidaAlmovi20;
-window.cerrarVentanaSalidaAlmovi20 = cerrarVentanaSalidaAlmovi20;
-window.actualizarDescMovimiento = actualizarDescMovimiento;
-window.actualizarDescCentroCosto = actualizarDescCentroCosto;
-window.actualizarDescSolicitante = actualizarDescSolicitante;
-window.saltarConEnter = saltarConEnter;
-window.abrirDetalleConEnter = abrirDetalleConEnter;
-window.sincronizarMonedaSalida = sincronizarMonedaSalida;
-window.abrirDetallesSalida = abrirDetallesSalida;
-window.cerrarDetallesSalida = cerrarDetallesSalida;
-window.agregarFilaSalidaConEnter = agregarFilaSalidaConEnter;
-window.recalcularTotalesDetalle = recalcularTotalesDetalle;
-window.grabarTransferenciaDirecta = grabarTransferenciaDirecta;
-window.abrirVentanaCotizacionBimoneda = abrirVentanaCotizacionBimoneda;
-window.cerrarVentanaCotizacionLista = cerrarVentanaCotizacionLista;
-window.seleccionarFilaCotizacion = seleccionarFilaCotizacion;
-window.eliminarCotizacionSeleccionada = eliminarCotizacionSeleccionada;
-window.toggleBarraBusquedaCotizacion = toggleBarraBusquedaCotizacion;
-window.filtrarCotizacionesEnVivo = filtrarCotizacionesEnVivo;
-window.limpiarFiltroCotizaciones = limpiarFiltroCotizaciones;
-window.abrirVentanaCotizacionCreacion = abrirVentanaCotizacionCreacion;
-window.cerrarVentanaCotizacionCreacion = cerrarVentanaCotizacionCreacion;
-window.consultarDisponibilidadSedesLocal = consultarDisponibilidadSedesLocal;
+Object.assign(window, {
+    cambiarModulo,
+    manejarTeclasCodigoArticulo,
+    toggleDropdownMenu,
+    toggleSubmenuSecundario,
+    cerrarTodosLosDropdowns,
+    abrirModalAlseleDesdeMenu,
+    aplicarAlmacenYFecha,
+    abrirModuloDesdeSubmenu,
+    cerrarModalAlsele,
+    cerrarModalStockSedes,
+    cerrarModalArticulos,
+    cerrarModuloActivo,
+    cerrarSesion,
+    actualizarCabeceraAlmacenFecha,
+    abrirVentanaSalidaAlmovi20,
+    cerrarVentanaSalidaAlmovi20,
+    actualizarDescMovimiento,
+    actualizarDescCentroCosto,
+    actualizarDescSolicitante,
+    saltarConEnter,
+    abrirDetalleConEnter,
+    sincronizarMonedaSalida,
+    abrirDetallesSalida,
+    cerrarDetallesSalida,
+    agregarFilaSalidaConEnter,
+    recalcularTotalesDetalle,
+    grabarTransferenciaDirecta,
+    abrirVentanaCotizacionBimoneda,
+    cerrarVentanaCotizacionLista,
+    seleccionarFilaCotizacion,
+    eliminarCotizacionSeleccionada,
+    toggleBarraBusquedaCotizacion,
+    filtrarCotizacionesEnVivo,
+    limpiarFiltroCotizaciones,
+    abrirVentanaCotizacionCreacion,
+    cerrarVentanaCotizacionCreacion,
+    completarClienteDemo,
+    cambiarMonedaCotizacion,
+    recalcularTotalesCotizacion,
+    agregarFilaCotizacionConEnter,
+    grabarNuevaCotizacion,
+    generarFacturaDesdeCotizacion,
+    buscarArticulos,
+    ejecutarBusquedaConEnter,
+    abrirModalStockSedes,
+    verAlternosArticulo,
+    consultarDisponibilidadSedesLocal,
+    actualizarSerie,
+    agregarItemBoleta,
+    emitirComprobante,
+    guardarCliente,
+    registrarPedidoReposicion,
+    registrarCobranza,
+    emitirGuiaLogistica,
+    generarAsientoContable,
+    sincronizarTipoCambioUtilitario,
+    iniciarModoLocal
+});
 
 window.addEventListener('DOMContentLoaded', iniciarModoLocal);
